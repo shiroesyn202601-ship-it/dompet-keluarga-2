@@ -1,0 +1,390 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <script>(() => {
+  window.SITUS_ADMIN = true;
+  // Alamat polos = halaman admin; aplikasi keuangan ada di index.html. ?aksi=… dan #gabung=… tetap ke aplikasi.
+  if (/\/$/.test(location.pathname) && !location.search && !location.hash) location.replace('admin.html');
+  const P = 'dk2:';
+  ['localStorage', 'sessionStorage'].forEach(nama => {
+    let s;
+    try { s = window[nama]; } catch (e) { return; } // penyimpanan diblokir browser: biarkan, pemakainya sudah menangani
+    const daftar = () => Object.keys(s).filter(k => k.startsWith(P)).map(k => k.slice(P.length));
+    const cara = {
+      getItem: k => s.getItem(P + k), setItem: (k, v) => s.setItem(P + k, v), removeItem: k => s.removeItem(P + k),
+      clear: () => daftar().forEach(k => s.removeItem(P + k)), key: i => { const k = daftar()[i]; return k === undefined ? null : k; },
+    };
+    const isi = new Proxy({}, {
+      get: (_, k) => { if (k === 'length') return daftar().length; if (typeof k !== 'string') return undefined; if (cara[k]) return cara[k]; const v = s.getItem(P + k); return v === null ? undefined : v; },
+      set: (_, k, v) => { s.setItem(P + k, v); return true; },
+      has: (_, k) => typeof k === 'string' && s.getItem(P + k) !== null,
+      deleteProperty: (_, k) => { s.removeItem(P + k); return true; },
+      ownKeys: daftar,
+      getOwnPropertyDescriptor: (_, k) => { const v = typeof k === 'string' ? s.getItem(P + k) : null; return v === null ? undefined : { value: v, enumerable: true, configurable: true, writable: true }; },
+    });
+    Object.defineProperty(window, nama, { configurable: true, enumerable: true, value: isi });
+  });
+  const ubah = (kelas, fungsi) => {
+    const proto = window[kelas] && window[kelas].prototype;
+    if (proto) fungsi.forEach(f => { const asli = proto[f]; proto[f] = function (nama, ...lain) { return asli.call(this, 'dk2-' + nama, ...lain); }; });
+  };
+  ubah('IDBFactory', ['open', 'deleteDatabase']);
+  ubah('CacheStorage', ['open', 'delete', 'has']);
+  // Halaman admin tidak memuat app.js, jadi service worker (syarat aplikasi bisa dipasang) didaftarkan di sini.
+  if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})()</script>
+    <meta name="robots" content="noindex">
+    <link rel="manifest" href="manifest.webmanifest">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1b2327" media="(prefers-color-scheme: dark)">
+    <title>Dompet Keluarga · Uang keluarga akur sampai gajian</title>
+    <meta name="description" content="Aplikasi catat keuangan keluarga yang dipakai berdua, lengkap dengan catatan untuk usaha kecil. Gratis, tanpa iklan, dan semua data tersimpan di Google Drive Anda sendiri. Coba langsung tanpa akun.">
+    <!-- Pratinjau tautan saat dibagikan ke WhatsApp / media sosial -->
+    <meta property="og:type" content="website">
+    <meta property="og:title" content="Dompet Keluarga: uang keluarga akur, sampai gajian berikutnya">
+    <meta property="og:description" content="Gratis, tanpa iklan, datanya di Google Drive Anda sendiri. Catat lewat suara, foto struk, atau ketik cepat. Punya usaha? Ada catatan khususnya. Coba langsung tanpa akun.">
+    <meta property="og:image" content="https://shiroesyn202601-ship-it.github.io/dompet-keluarga/gambar/pratinjau.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:site_name" content="Dompet Keluarga">
+    <meta property="og:url" content="https://shiroesyn202601-ship-it.github.io/dompet-keluarga/tentang.html">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="icon" type="image/png" sizes="32x32" href="ikon/favicon-32.png">
+    <link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <script>
+      // Ikuti tema yang dipilih di aplikasi (⚙️ → Tema).
+      try { var t = localStorage.getItem('dk_tema'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { /* mode privat */ }
+    </script>
+    <link rel="stylesheet" href="assets/styles.css">
+    <style>
+      body { max-width: none; padding: 0; overflow-x: hidden; }
+      a { color: inherit; }
+      .lebar { max-width: 1040px; margin: 0 auto; padding: 0 16px; }
+
+      /* Bilah atas */
+      .bilah { position: sticky; top: 0; z-index: 5; padding-top: env(safe-area-inset-top);
+        background: color-mix(in srgb, var(--bg) 86%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px);
+        border-bottom: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+      .bilah .lebar { display: flex; align-items: center; gap: 10px; height: 60px; }
+      .bilah img { width: 32px; height: 32px; border-radius: 9px; }
+      .bilah b { font-size: 16px; font-weight: 800; }
+      .bilah .ke-app { margin-left: auto; padding: 9px 16px; border-radius: 999px; font-size: 14px; font-weight: 800; text-decoration: none;
+        background: var(--primary); color: var(--on-primary); }
+
+      /* Pembuka */
+      .pembuka { position: relative; padding: 48px 0 32px; }
+      .pembuka::before { content: ''; position: absolute; inset: -60px -20% auto; height: 520px; z-index: -1; pointer-events: none;
+        background: radial-gradient(60% 60% at 30% 30%, color-mix(in srgb, #14a3a8 24%, transparent), transparent 70%),
+                    radial-gradient(50% 50% at 80% 20%, color-mix(in srgb, #f5a524 18%, transparent), transparent 70%); }
+      .pembuka .lebar { display: grid; grid-template-columns: 1.1fr .9fr; gap: 40px; align-items: center; }
+      .lencana { display: inline-flex; flex-direction: row; gap: 6px; align-items: center; padding: 6px 12px; border-radius: 999px; font-size: 13px; font-weight: 700;
+        background: var(--primary-soft); color: var(--primary); }
+      .pembuka h1 { margin: 16px 0 14px; font-size: clamp(32px, 6vw, 52px); line-height: 1.08; font-weight: 800; letter-spacing: -.02em; }
+      .pembuka h1 em { font-style: normal; background: linear-gradient(90deg, #0e7c86, #f5a524); -webkit-background-clip: text; background-clip: text; color: transparent; }
+      .pembuka p.sub { margin: 0 0 24px; font-size: 18px; line-height: 1.55; color: var(--muted); max-width: 520px; }
+      .ajakan { display: flex; flex-wrap: wrap; gap: 10px; }
+      .ajakan a { display: inline-flex; align-items: center; justify-content: center; gap: 8px; min-height: 52px; padding: 0 22px; border-radius: 16px;
+        font-size: 16px; font-weight: 800; text-decoration: none; }
+      .ajakan .utama { background: var(--primary); color: var(--on-primary); box-shadow: 0 8px 22px color-mix(in srgb, var(--primary) 35%, transparent); }
+      .ajakan .kedua { background: var(--card); color: var(--text); border: 1px solid color-mix(in srgb, var(--text) 10%, transparent); }
+      .catatan-kecil { margin: 12px 0 0; font-size: 13px; color: var(--muted); }
+
+      /* Bingkai HP berisi tangkapan layar asli (gambar/layar-*.webp) */
+      .hp { justify-self: center; width: 290px; padding: 10px; border-radius: 42px; background: #0b0c10;
+        box-shadow: 0 30px 70px rgba(6, 42, 46, .3), inset 0 0 0 2px #2a2d38; }
+      .hp img { display: block; width: 100%; height: auto; border-radius: 32px; }
+      .hp.kecil { width: 100%; max-width: 250px; margin: 0 auto; padding: 8px; border-radius: 36px; box-shadow: 0 18px 40px rgba(6, 42, 46, .22), inset 0 0 0 2px #2a2d38; }
+      .hp.kecil img { border-radius: 28px; }
+      .galeri { display: grid; grid-template-columns: repeat(3, 1fr); gap: 20px; align-items: start; }
+      .galeri figure { margin: 0; text-align: center; }
+      .galeri figcaption { margin-top: 14px; color: var(--muted); font-size: 14px; line-height: 1.5; }
+      .galeri figcaption b { display: block; color: var(--text); font-size: 16px; margin-bottom: 2px; }
+      .lencana svg { width: 15px; height: 15px; fill: none; stroke: currentColor; stroke-width: 2.2; stroke-linecap: round; stroke-linejoin: round; }
+      .ulasan { margin: 0; }
+      .ulasan blockquote { margin: 0 0 12px; font-size: 15.5px; line-height: 1.55; }
+      .ulasan figcaption { color: var(--muted); font-size: 13.5px; font-weight: 700; }
+
+      /* Bagian umum */
+      section.bagian { padding: 44px 0; }
+      .bagian h2 { margin: 0 0 8px; font-size: clamp(24px, 4vw, 34px); font-weight: 800; letter-spacing: -.01em; }
+      .bagian p.pengantar { margin: 0 0 24px; color: var(--muted); font-size: 16px; max-width: 620px; }
+
+      .tiga { display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .usaha { --primary: #24509f; --primary-soft: #e6edfa; }
+      #usaha { scroll-margin-top: 60px; }
+      .usaha .galeri { margin-bottom: 28px; }
+      .usaha .fitur { grid-template-columns: repeat(auto-fill, minmax(min(100%, 290px), 1fr)); }
+      .usaha .ajakan { margin-top: 22px; }
+      :root[data-theme="dark"] .usaha { --primary: #baa0f8; --primary-soft: #393e4d; --on-primary: #1a1430; }
+      @media (prefers-color-scheme: dark) { :root:not([data-theme="light"]) .usaha { --primary: #baa0f8; --primary-soft: #393e4d; --on-primary: #1a1430; } }
+      .kotak { padding: 20px; border-radius: 22px; background: var(--card); border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+      .kotak .ik { width: 44px; height: 44px; border-radius: 14px; display: grid; place-items: center; background: var(--primary-soft); color: var(--primary); }
+      .kotak .ik svg { width: 22px; height: 22px; fill: none; stroke: currentColor; stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; }
+      .kotak h3 { margin: 12px 0 6px; font-size: 17px; font-weight: 800; }
+      .kotak p { margin: 0; color: var(--muted); font-size: 14.5px; line-height: 1.55; }
+
+      .fitur { display: grid; grid-template-columns: repeat(auto-fill, minmax(230px, 1fr)); gap: 12px; }
+      .fitur .kotak { padding: 16px 18px; }
+      .fitur h3 { margin-top: 8px; font-size: 15.5px; }
+      .fitur p { font-size: 14px; }
+
+      .langkah { counter-reset: n; display: grid; grid-template-columns: repeat(3, 1fr); gap: 14px; }
+      .langkah .kotak { position: relative; padding-top: 52px; }
+      .langkah .kotak::before { counter-increment: n; content: counter(n); position: absolute; top: 18px; left: 20px; width: 26px; height: 26px; border-radius: 50%;
+        display: grid; place-items: center; font-size: 13px; font-weight: 800; background: var(--primary); color: var(--on-primary); }
+
+      details.tanya-jawab { padding: 16px 18px; margin-bottom: 10px; border-radius: 18px; background: var(--card);
+        border: 1px solid color-mix(in srgb, var(--text) 6%, transparent); }
+      details.tanya-jawab summary { cursor: pointer; font-weight: 800; font-size: 15.5px; list-style: none; display: flex; justify-content: space-between; gap: 12px; }
+      details.tanya-jawab summary::-webkit-details-marker { display: none; }
+      details.tanya-jawab summary::after { content: '+'; color: var(--primary); font-size: 20px; line-height: 1; }
+      details.tanya-jawab[open] summary::after { content: '−'; }
+      details.tanya-jawab p { margin: 10px 0 0; color: var(--muted); font-size: 14.5px; line-height: 1.6; }
+
+      .penutup { margin: 20px 0 0; padding: 36px 24px; border-radius: 28px; text-align: center; color: #fff;
+        background: linear-gradient(135deg, #062a2e, #0e7c86 60%, #14a3a8); }
+      .penutup h2 { color: #fff; }
+      .penutup p { margin: 0 auto 22px; max-width: 520px; opacity: .88; font-size: 16px; }
+      .penutup .ajakan { justify-content: center; }
+      .penutup .ajakan .utama { background: #fff; color: #0b4f55; box-shadow: none; }
+      .penutup .ajakan .kedua { background: transparent; color: #fff; border-color: rgba(255, 255, 255, .45); }
+
+      footer { padding: 28px 0 calc(32px + env(safe-area-inset-bottom)); color: var(--muted); font-size: 13.5px; }
+      footer .lebar { display: flex; flex-wrap: wrap; gap: 8px 18px; justify-content: space-between; }
+      footer nav { display: flex; gap: 16px; }
+      footer a { color: var(--primary); font-weight: 700; text-decoration: none; }
+
+      @media (max-width: 820px) {
+        .pembuka { padding-top: 32px; }
+        .pembuka .lebar { grid-template-columns: 1fr; gap: 32px; }
+        .tiga, .langkah { grid-template-columns: 1fr; }
+        .galeri { grid-template-columns: 1fr; gap: 32px; }
+      }
+      @media (max-width: 420px) {
+        .ajakan a { width: 100%; }
+        .hp { width: 260px; }
+      }
+    </style>
+  </head>
+  <body>
+    <!-- Ikon garis (gaya sama dengan aplikasi), dipakai lewat <use href="#i-…"> -->
+    <svg width="0" height="0" style="position:absolute" aria-hidden="true">
+      <symbol id="i-folder" viewBox="0 0 24 24"><path d="M3 7a2 2 0 0 1 2-2h4l2 2h8a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z"/></symbol>
+      <symbol id="i-berdua" viewBox="0 0 24 24"><circle cx="9" cy="8" r="3.5"/><path d="M2.5 20a6.5 6.5 0 0 1 13 0"/><path d="M16 4.6a3.5 3.5 0 0 1 0 6.8M21.5 20a6.5 6.5 0 0 0-4-6"/></symbol>
+      <symbol id="i-hadiah" viewBox="0 0 24 24"><rect x="3" y="8" width="18" height="4" rx="1"/><path d="M12 8v13M19 12v7a2 2 0 0 1-2 2H7a2 2 0 0 1-2-2v-7"/><path d="M7.5 8a2.5 2.5 0 0 1 0-5C11 3 12 8 12 8s1-5 4.5-5a2.5 2.5 0 0 1 0 5"/></symbol>
+      <symbol id="i-mic" viewBox="0 0 24 24"><rect x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3"/></symbol>
+      <symbol id="i-struk" viewBox="0 0 24 24"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></symbol>
+      <symbol id="i-kilat" viewBox="0 0 24 24"><path d="M13 2 3 14h9l-1 8 10-12h-9z"/></symbol>
+      <symbol id="i-offline" viewBox="0 0 24 24"><path d="m2 2 20 20"/><path d="M8.5 16.5a5 5 0 0 1 7 0M5 13a10 10 0 0 1 5.2-2.8M19 13a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5"/><path d="M12 20h.01"/></symbol>
+      <symbol id="i-obrolan" viewBox="0 0 24 24"><path d="M21 12a8 8 0 0 1-11.6 7.1L4 20l1-4.4A8 8 0 1 1 21 12z"/></symbol>
+      <symbol id="i-ulang" viewBox="0 0 24 24"><path d="m17 2 4 4-4 4"/><path d="M3 11v-1a4 4 0 0 1 4-4h14"/><path d="m7 22-4-4 4-4"/><path d="M21 13v1a4 4 0 0 1-4 4H3"/></symbol>
+      <symbol id="i-buku" viewBox="0 0 24 24"><path d="M4 19.5A2.5 2.5 0 0 1 6.5 17H20V3H6.5A2.5 2.5 0 0 0 4 5.5z"/><path d="M4 19.5A2.5 2.5 0 0 0 6.5 22H20v-5"/></symbol>
+      <symbol id="i-gembok" viewBox="0 0 24 24"><rect x="4" y="11" width="16" height="10" rx="2.5"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/><path d="M12 15v2"/></symbol>
+      <symbol id="i-ramal" viewBox="0 0 24 24"><path d="m12 14 4-4"/><path d="M3.3 19a10 10 0 1 1 17.4 0"/></symbol>
+      <symbol id="i-target" viewBox="0 0 24 24"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></symbol>
+      <symbol id="i-tas" viewBox="0 0 24 24"><path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 11V7a3 3 0 0 1 6 0v4"/></symbol>
+      <symbol id="i-celengan" viewBox="0 0 24 24"><path d="M19 9.5c-.5-3-3.6-5.5-7.5-5.5C7.4 4 4 7 4 10.7c0 2 1 3.8 2.6 5V19h3v-1.5h4V19h3v-3.2c1-.7 1.8-1.6 2.3-2.8H21v-3.5z"/><path d="M15.5 9.5h.01"/></symbol>
+      <symbol id="i-tangan" viewBox="0 0 24 24"><path d="M11 14h2a2 2 0 1 0 0-4h-3c-.6 0-1.1.2-1.4.6L3 16"/><path d="m7 20 1.6-1.4c.3-.4.8-.6 1.4-.6h4c1.1 0 2.1-.4 2.8-1.2l4.6-4.4a2 2 0 0 0-2.8-2.8l-4.2 3.9"/><path d="m2 15 6 6"/></symbol>
+      <symbol id="i-grafik" viewBox="0 0 24 24"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></symbol>
+      <symbol id="i-gajian" viewBox="0 0 24 24"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/><path d="m9 15 2 2 4-4"/></symbol>
+      <symbol id="i-pesanan" viewBox="0 0 24 24"><rect x="5" y="4" width="14" height="17" rx="2"/><path d="M9 4V2h6v2M8.5 12.5l2.5 2.5 4.5-5"/></symbol>
+      <symbol id="i-qr" viewBox="0 0 24 24"><path d="M4 4h6v6H4zM14 4h6v6h-6zM4 14h6v6H4zM14 14h2v2h-2zM18 14h2M14 18v2M18 18h2v2h-2z"/></symbol>
+      <symbol id="i-toko" viewBox="0 0 24 24"><path d="M4 10v10a1 1 0 0 0 1 1h14a1 1 0 0 0 1-1V10"/><path d="M3 9l2-6h14l2 6a3 3 0 0 1-6 0 3 3 0 0 1-6 0 3 3 0 0 1-6 0z"/><path d="M10 21v-6h4v6"/></symbol>
+      <symbol id="i-api" viewBox="0 0 24 24"><path d="M12 22c4 0 7-2.7 7-6.7 0-3.3-2.3-5.6-3.6-7.3-.4 1.8-1.4 3-2.6 3.6.2-3.4-1.4-6.6-4.3-8.6.2 3-1.4 5-3 6.8C4.3 11.2 5 13.6 5 15.3 5 19.3 8 22 12 22z"/></symbol>
+    </svg>
+    <header class="bilah">
+      <div class="lebar">
+        <img src="ikon/ikon-192.png" alt="">
+        <b>Dompet Keluarga</b>
+        <a class="ke-app" href="index.html">Buka aplikasi</a>
+      </div>
+    </header>
+
+    <main>
+      <section class="pembuka">
+        <div class="lebar">
+          <div>
+            <span class="lencana"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gembok"/></svg>Data di Google Drive Anda sendiri</span>
+            <h1>Uang keluarga <em>akur,</em> sampai gajian berikutnya.</h1>
+            <p class="sub">Anda dan pasangan mencatat dari HP masing-masing, angkanya langsung sama, dan aplikasi memberi tahu berapa yang aman dibelanjakan tiap hari. Gratis, tanpa iklan, dan semua catatan tersimpan di Google Drive Anda, bukan di server orang lain.</p>
+            <div class="ajakan">
+              <a class="utama" href="./?coba">Coba sekarang tanpa akun</a>
+              <a class="kedua" href="index.html">Masuk dengan Google</a>
+            </div>
+            <p class="catatan-kecil">Mode coba berisi data contoh satu keluarga. Punya usaha? <a href="./?coba=usaha">Buka contoh catatan usaha</a>. Tidak perlu login, tidak perlu pasang apa pun.</p>
+          </div>
+
+          <div class="hp"><img src="gambar/layar-beranda.webp" width="600" height="1200" alt="Tampilan Beranda Dompet Keluarga: total saldo, pemasukan, pengeluaran, dan berapa yang aman dibelanjakan per hari"></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <div class="lebar">
+          <h2>Kenapa Dompet Keluarga?</h2>
+          <p class="pengantar">Aplikasi keuangan biasanya dibuat untuk satu orang. Yang ini dibuat untuk rumah tangga.</p>
+          <div class="tiga">
+            <div class="kotak">
+              <div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-folder"/></svg></div>
+              <h3>Datanya milik Anda</h3>
+              <p>Aplikasi ini tidak punya server. Semua catatan ada di spreadsheet di Google Drive Anda, bisa dibuka di Google Sheets atau diunduh ke Excel kapan saja.</p>
+            </div>
+            <div class="kotak">
+              <div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-berdua"/></svg></div>
+              <h3>Dicatat bersama</h3>
+              <p>Undang pasangan atau anggota keluarga lewat email atau link WhatsApp. Semua melihat saldo yang sama dan tahu siapa mencatat apa.</p>
+            </div>
+            <div class="kotak">
+              <div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-hadiah"/></svg></div>
+              <h3>Gratis, tanpa iklan</h3>
+              <p>Tidak ada langganan dan tidak ada iklan. Cukup akun Google yang sudah Anda punya.</p>
+            </div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <div class="lebar">
+          <h2>Lihat tampilannya</h2>
+          <p class="pengantar">Tangkapan layar asli dari mode coba, dengan data contoh satu keluarga.</p>
+          <div class="galeri">
+            <figure><div class="hp kecil"><img src="gambar/layar-beranda.webp" width="600" height="1200" loading="lazy" alt="Beranda: saldo semua dompet dan aman dibelanjakan per hari"></div><figcaption><b>Beranda</b>Saldo, tagihan mendatang, dan aman dibelanjakan per hari.</figcaption></figure>
+            <figure><div class="hp kecil"><img src="gambar/layar-laporan.webp" width="600" height="1200" loading="lazy" alt="Laporan: pemasukan dan pengeluaran per bulan"></div><figcaption><b>Laporan</b>Pemasukan &amp; pengeluaran per bulan, tren, dan sorotan.</figcaption></figure>
+            <figure><div class="hp kecil"><img src="gambar/layar-kilas.webp" width="600" height="1067" loading="lazy" alt="Video kilas balik setahun"></div><figcaption><b>Kilas balik setahun</b>Cerita uang setahun dalam video yang bisa dibagikan, bisa tanpa nominal.</figcaption></figure>
+          </div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <div class="lebar">
+          <h2>Mencatat tidak lagi merepotkan</h2>
+          <p class="pengantar">Pilih cara yang paling cepat untuk Anda. Aplikasi mengisi sisanya.</p>
+          <div class="fitur">
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-mic"/></svg></div><h3>Catat dengan suara</h3><p>"Makan siang 35 ribu pakai tunai, parkir 5 ribu", dan dua transaksi langsung tercatat.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-struk"/></svg></div><h3>Foto struk</h3><p>Nominal, kategori, dan tanggal terbaca dari foto. Fotonya tersimpan sebagai bukti.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-kilat"/></svg></div><h3>Ketik cepat</h3><p>Tulis <i>bakso 25rb gopay</i>, tekan Enter, selesai. Paham rb, jt, goceng, ceban.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-offline"/></svg></div><h3>Tetap jalan tanpa sinyal</h3><p>Catat saat offline, dan transaksinya terkirim sendiri begitu ada sinyal.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-obrolan"/></svg></div><h3>Lewat Telegram</h3><p>Kirim pesan atau foto struk ke bot, dan langsung masuk ke buku keluarga.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ulang"/></svg></div><h3>Tagihan rutin</h3><p>Listrik, internet, SPP, cicilan muncul di Beranda menjelang jatuh tempo.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-buku"/></svg></div><h3>Beberapa buku</h3><p>Pisahkan keuangan keluarga, pribadi, dan <a href="#usaha">usaha</a>, masing-masing bisa dibagikan ke orang berbeda.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gembok"/></svg></div><h3>Kunci PIN &amp; samarkan</h3><p>Kunci dengan PIN atau sidik jari, dan samarkan angka saat HP dipinjam orang lain.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <div class="lebar">
+          <h2>Uangnya cukup sampai gajian?</h2>
+          <p class="pengantar">Bukan sekadar catatan. Aplikasi membantu Anda memutuskan.</p>
+          <div class="fitur">
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-ramal"/></svg></div><h3>Aman dibelanjakan per hari</h3><p>Berapa yang aman dipakai tiap hari sampai gajian, sudah dikurangi tagihan yang belum dibayar.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-target"/></svg></div><h3>Anggaran &amp; amplop</h3><p>Batas belanja per kategori, peringatan di 80%, dan sisa bulan ini bisa dibawa ke bulan depan.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tas"/></svg></div><h3>Cek sebelum beli</h3><p>Ketik barang dan harganya, lalu dapat penilaian: aman, harus berhemat, atau jangan dulu.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-celengan"/></svg></div><h3>Tabungan bertarget</h3><p>Dana darurat, liburan, umroh. Aplikasi menghitung berapa yang perlu disetor tiap bulan.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tangan"/></svg></div><h3>Utang, piutang &amp; patungan</h3><p>Catat siapa meminjam, bagi tagihan makan bareng, dan kirim pengingat lewat WhatsApp.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-grafik"/></svg></div><h3>Laporan yang jujur</h3><p>Dibanding bulan lalu di hari yang sama, tren per kategori, kekayaan bersih, dan kilas balik setahun.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-gajian"/></svg></div><h3>Ikut tanggal gajian</h3><p>Gajian tanggal 25? Semua ringkasan dan anggaran dihitung dari 25 sampai 24 bulan berikutnya.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-api"/></svg></div><h3>Streak &amp; tantangan</h3><p>Hari tanpa belanja, 52 minggu menabung, dan lencana yang bisa dikejar berdua.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <section class="bagian usaha" id="usaha">
+        <div class="lebar">
+          <span class="lencana"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-toko"/></svg>Catatan usaha</span>
+          <h2 style="margin-top:14px">Punya usaha? Uangnya dicatat terpisah.</h2>
+          <p class="pengantar">Saat membuat buku, pilih Catatan usaha. Cocok untuk toko kue, bengkel, warung, jualan online, jasa, dan usaha kecil lainnya. Tangkapan layar di bawah ini dari data contoh sebuah toko kue.</p>
+          <div class="galeri">
+            <figure><div class="hp kecil"><img src="gambar/layar-usaha-beranda.webp" width="600" height="1200" loading="lazy" alt="Beranda buku usaha: untung bulan ini, penjualan, belanja dan biaya"></div><figcaption><b>Untung bulan ini</b>Penjualan, belanja, biaya, dan yang perlu ditindak hari ini.</figcaption></figure>
+            <figure><div class="hp kecil"><img src="gambar/layar-usaha-pesanan.webp" width="600" height="1200" loading="lazy" alt="Daftar pre-order toko kue beserta tahap dan sisa bayarnya"></div><figcaption><b>Pesanan &amp; DP</b>Siapa memesan apa, diambil kapan, dan sisa bayarnya.</figcaption></figure>
+            <figure><div class="hp kecil"><img src="gambar/layar-usaha-laporan.webp" width="600" height="1200" loading="lazy" alt="Laporan untung rugi buku usaha"></div><figcaption><b>Laporan untung rugi</b>Untung kotor, untung bersih, dan kenapa uang di kas berbeda.</figcaption></figure>
+          </div>
+          <div class="fitur">
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tas"/></svg></div><h3>Jual, tinggal ketik</h3><p>Tunai, QRIS, transfer, atau kasbon. Isi nominalnya saja, atau rinci barang dan jasanya.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-pesanan"/></svg></div><h3>Pesanan dengan DP</h3><p>Isian dan tahapannya bisa diatur sendiri, dari rasa kue sampai plat nomor kendaraan.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-qr"/></svg></div><h3>Nota &amp; QRIS lewat WhatsApp</h3><p>Nota dan gambar QRIS Anda jadi satu gambar yang siap dikirim ke pelanggan.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-tangan"/></svg></div><h3>Kasbon &amp; utang pemasok</h3><p>Tahu siapa yang belum bayar dan kapan Anda harus membayar, lengkap dengan tanggal janjinya.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-celengan"/></svg></div><h3>Tutup kas</h3><p>Hitung uang di laci, lalu bandingkan dengan catatan. Selisihnya langsung ketahuan.</p></div>
+            <div class="kotak"><div class="ik"><svg viewBox="0 0 24 24" aria-hidden="true"><use href="#i-berdua"/></svg></div><h3>Uang pribadi tidak tercampur</h3><p>Uang yang Anda ambil untuk rumah tidak mengurangi untung, dan bisa sekalian tercatat di buku keluarga.</p></div>
+          </div>
+          <div class="ajakan"><a class="utama" href="./?coba=usaha">Coba catatan usaha tanpa akun</a></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <div class="lebar">
+          <h2>Mulai dalam 2 menit</h2>
+          <p class="pengantar">Tidak perlu unduh dari Play Store. Aplikasi dibuka dari browser, lalu bisa dipasang ke layar utama HP.</p>
+          <div class="langkah">
+            <div class="kotak"><h3>Masuk dengan Google</h3><p>Aplikasi membuat spreadsheet <b>Dompet Keluarga</b> di Google Drive Anda.</p></div>
+            <div class="kotak"><h3>Pilih buku &amp; isi saldo</h3><p>Pilih Keuangan keluarga atau Catatan usaha. Lalu pilih dompet yang Anda pakai (Tunai, BCA, GoPay, dan lain-lain), dan isi saldonya. Boleh dikira-kira.</p></div>
+            <div class="kotak"><h3>Undang keluarga</h3><p>Kirim link undangan ke pasangan lewat WhatsApp. Mulai sekarang Anda mencatat berdua.</p></div>
+          </div>
+        </div>
+      </section>
+
+      <!-- TESTIMONI: isi HANYA dengan ulasan pengguna sungguhan (minta izin menampilkan namanya), lalu hapus tanda komentar ini.
+      <section class="bagian">
+        <div class="lebar">
+          <h2>Kata mereka yang sudah pakai</h2>
+          <div class="tiga">
+            <figure class="kotak ulasan"><blockquote>"…"</blockquote><figcaption>Nama, kota</figcaption></figure>
+            <figure class="kotak ulasan"><blockquote>"…"</blockquote><figcaption>Nama, kota</figcaption></figure>
+            <figure class="kotak ulasan"><blockquote>"…"</blockquote><figcaption>Nama, kota</figcaption></figure>
+          </div>
+        </div>
+      </section>
+      -->
+
+      <section class="bagian">
+        <div class="lebar">
+          <h2>Pertanyaan yang sering muncul</h2>
+          <details class="tanya-jawab">
+            <summary>Di mana data saya disimpan?</summary>
+            <p>Di spreadsheet di Google Drive Anda sendiri. Aplikasi tidak punya server, dan hanya Anda serta orang yang Anda undang yang bisa membukanya. Aplikasi hanya bisa membuka file yang dibuatnya sendiri atau yang Anda pilih.</p>
+          </details>
+          <details class="tanya-jawab">
+            <summary>Apakah gratis?</summary>
+            <p>Ada masa gratis di setiap buku keuangan, cukup untuk mencoba beberapa bulan. Setelah itu, versi penuh cukup sekali bayar untuk selamanya (harganya tertera di aplikasi: ⚙️ → Versi penuh), tanpa langganan dan tanpa iklan, untuk seluruh keluarga di buku itu. Data Anda tetap bisa dilihat dan diunduh walaupun belum membeli. Fitur AI (baca struk lebih akurat, penjelasan laporan) memakai kunci Gemini gratis dari Google yang bisa Anda isi sendiri, dan sifatnya opsional.</p>
+          </details>
+          <details class="tanya-jawab">
+            <summary>Bisa dipakai di iPhone dan Android?</summary>
+            <p>Bisa. Buka alamatnya di browser HP, lalu pasang ke layar utama supaya terasa seperti aplikasi biasa. Aplikasi memperbarui dirinya sendiri.</p>
+          </details>
+          <details class="tanya-jawab">
+            <summary>Bagaimana kalau ganti HP?</summary>
+            <p>Masuk dengan akun Google yang sama, dan semua catatan langsung ada. Datanya memang tidak pernah disimpan di HP saja.</p>
+          </details>
+          <details class="tanya-jawab">
+            <summary>Bisa untuk keluarga dan usaha sekaligus?</summary>
+            <p>Bisa. Buat dua buku dengan akun yang sama, lalu pindah lewat ⚙️ → Buku keuangan. Catatannya terpisah, dan tiap buku bisa dibagikan ke orang yang berbeda, misalnya pasangan di buku keluarga dan karyawan di buku usaha. Jenis buku dipilih sekali saat dibuat dan tidak bisa diganti sesudahnya.</p>
+          </details>
+          <details class="tanya-jawab">
+            <summary>Apa bedanya mode coba dengan yang sungguhan?</summary>
+            <p>Mode coba memakai data contoh (keuangan keluarga dan catatan usaha, bisa pindah kapan saja) yang disimpan di HP Anda saja, jadi bebas diubah atau dihapus. Fitur yang butuh Google Drive (foto struk, undang anggota, bot Telegram) baru aktif setelah masuk. Data contoh tidak ikut dipindahkan.</p>
+          </details>
+
+          <div class="penutup">
+            <h2>Lihat sendiri dalam satu menit</h2>
+            <p>Buka mode coba, catat satu pengeluaran, lalu lihat Beranda dan Laporan berubah.</p>
+            <div class="ajakan">
+              <a class="utama" href="./?coba">Coba sekarang tanpa akun</a>
+              <a class="kedua" href="index.html">Masuk dengan Google</a>
+            </div>
+          </div>
+        </div>
+      </section>
+    </main>
+
+    <footer>
+      <div class="lebar">
+        <span>Dompet Keluarga · catatan keuangan keluarga &amp; usaha di Google Drive Anda</span>
+        <nav><a href="privasi.html">Kebijakan privasi</a><a href="index.html">Buka aplikasi</a></nav>
+      </div>
+    </footer>
+  </body>
+</html>

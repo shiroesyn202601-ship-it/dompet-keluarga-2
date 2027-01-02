@@ -1,0 +1,373 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <script>(() => {
+  window.SITUS_ADMIN = true;
+  // Alamat polos = halaman admin; aplikasi keuangan ada di index.html. ?aksi=… dan #gabung=… tetap ke aplikasi.
+  if (/\/$/.test(location.pathname) && !location.search && !location.hash) location.replace('admin.html');
+  const P = 'dk2:';
+  ['localStorage', 'sessionStorage'].forEach(nama => {
+    let s;
+    try { s = window[nama]; } catch (e) { return; } // penyimpanan diblokir browser: biarkan, pemakainya sudah menangani
+    const daftar = () => Object.keys(s).filter(k => k.startsWith(P)).map(k => k.slice(P.length));
+    const cara = {
+      getItem: k => s.getItem(P + k), setItem: (k, v) => s.setItem(P + k, v), removeItem: k => s.removeItem(P + k),
+      clear: () => daftar().forEach(k => s.removeItem(P + k)), key: i => { const k = daftar()[i]; return k === undefined ? null : k; },
+    };
+    const isi = new Proxy({}, {
+      get: (_, k) => { if (k === 'length') return daftar().length; if (typeof k !== 'string') return undefined; if (cara[k]) return cara[k]; const v = s.getItem(P + k); return v === null ? undefined : v; },
+      set: (_, k, v) => { s.setItem(P + k, v); return true; },
+      has: (_, k) => typeof k === 'string' && s.getItem(P + k) !== null,
+      deleteProperty: (_, k) => { s.removeItem(P + k); return true; },
+      ownKeys: daftar,
+      getOwnPropertyDescriptor: (_, k) => { const v = typeof k === 'string' ? s.getItem(P + k) : null; return v === null ? undefined : { value: v, enumerable: true, configurable: true, writable: true }; },
+    });
+    Object.defineProperty(window, nama, { configurable: true, enumerable: true, value: isi });
+  });
+  const ubah = (kelas, fungsi) => {
+    const proto = window[kelas] && window[kelas].prototype;
+    if (proto) fungsi.forEach(f => { const asli = proto[f]; proto[f] = function (nama, ...lain) { return asli.call(this, 'dk2-' + nama, ...lain); }; });
+  };
+  ubah('IDBFactory', ['open', 'deleteDatabase']);
+  ubah('CacheStorage', ['open', 'delete', 'has']);
+  // Halaman admin tidak memuat app.js, jadi service worker (syarat aplikasi bisa dipasang) didaftarkan di sini.
+  if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})()</script>
+    <meta name="robots" content="noindex">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
+    <meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1b2327" media="(prefers-color-scheme: dark)">
+    <meta name="description" content="Kebijakan privasi Dompet Keluarga: tanpa server, semua data di Google Drive Anda sendiri; AI dan bot Telegram hanya kalau Anda nyalakan.">
+    <title>Kebijakan Privasi · Dompet Keluarga</title>
+    <link rel="icon" type="image/png" sizes="32x32" href="ikon/favicon-32.png">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <script>
+      // Ikuti tema yang dipilih di aplikasi (⚙️ → Tema).
+      try { var t = localStorage.getItem('dk_tema'); if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t; } catch (e) { /* mode privat */ }
+    </script>
+    <link rel="stylesheet" href="assets/styles.css">
+    <style>
+      body { max-width: none; }
+      .hal { max-width: 720px; margin: 0 auto; padding: 0 16px calc(40px + env(safe-area-inset-bottom)); }
+
+      /* Bilah atas menempel */
+      .bilah { position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px; margin: 0 -16px; padding: 12px 16px;
+        padding-top: max(12px, env(safe-area-inset-top));
+        background: color-mix(in srgb, var(--bg) 88%, transparent); -webkit-backdrop-filter: blur(14px); backdrop-filter: blur(14px); }
+      .bilah a.kembali { width: 40px; height: 40px; flex: none; display: grid; place-items: center; border-radius: 50%; background: var(--card);
+        border: 1px solid var(--line); color: var(--text); }
+      .bilah b { font-size: 16px; font-weight: 800; }
+      .bilah .ke-app { margin-left: auto; padding: 8px 14px; border-radius: 999px; background: var(--primary); color: var(--on-primary);
+        font-size: 13px; font-weight: 700; text-decoration: none; white-space: nowrap; }
+
+      /* Hero */
+      .hero { position: relative; overflow: hidden; margin: 6px 0 16px; padding: 26px 22px 24px; border-radius: 26px; color: #fff;
+        background: linear-gradient(140deg, var(--hero-1), var(--hero-2)); box-shadow: var(--shadow); }
+      .hero::after { content: ''; position: absolute; right: -60px; top: -60px; width: 220px; height: 220px; border-radius: 50%;
+        border: 34px solid rgba(255, 255, 255, .07); }
+      .hero .perisai { width: 52px; height: 52px; display: grid; place-items: center; border-radius: 16px; background: rgba(255, 255, 255, .16); margin-bottom: 14px; }
+      .hero h1 { margin: 0; font-size: 28px; font-weight: 800; letter-spacing: -.02em; line-height: 1.15; }
+      .hero p { margin: 8px 0 0; font-size: 14.5px; line-height: 1.55; opacity: .88; max-width: 52ch; }
+      .hero .tanggal { display: inline-block; margin-top: 14px; padding: 4px 10px; border-radius: 999px; background: rgba(255, 255, 255, .14); font-size: 12px; font-weight: 700; }
+
+      /* Tiga janji utama */
+      .janji { display: grid; grid-template-columns: repeat(2, 1fr); gap: 10px; margin-bottom: 26px; }
+      .janji div { padding: 14px 12px; border-radius: 18px; background: var(--card); border: 1px solid var(--line); }
+      .janji .ik-bulat { width: 38px; height: 38px; display: grid; place-items: center; border-radius: 12px; margin-bottom: 10px; font-size: 19px; }
+      .janji b { display: block; font-size: 13.5px; font-weight: 800; line-height: 1.25; }
+      .janji small { display: block; margin-top: 4px; font-size: 12px; color: var(--muted); line-height: 1.4; }
+      @media (max-width: 480px) { .janji { grid-template-columns: 1fr; } .janji div { display: grid; grid-template-columns: 38px 1fr; column-gap: 12px; align-items: center; }
+        .janji .ik-bulat { margin: 0; grid-row: span 2; } .janji small { margin-top: 1px; } }
+
+      /* Bagian */
+      .bagian { margin-bottom: 22px; }
+      .bagian h2 { display: flex; align-items: center; gap: 10px; margin: 0 0 10px 2px; font-size: 17px; font-weight: 800; }
+      .bagian h2 span { width: 30px; height: 30px; display: grid; place-items: center; border-radius: 10px; background: var(--primary-soft); font-size: 15px; }
+      .kotak { border-radius: 20px; background: var(--card); border: 1px solid var(--line); padding: 4px 16px; }
+      .butir { display: flex; gap: 12px; padding: 14px 0; border-bottom: 1px solid var(--line); }
+      .butir:last-child { border-bottom: 0; }
+      .butir > i { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--card-2); font-style: normal; font-size: 17px; }
+      .butir div { min-width: 0; }
+      .butir b { display: block; font-size: 14.5px; font-weight: 700; }
+      .butir p { margin: 3px 0 0; font-size: 13.5px; line-height: 1.55; color: var(--muted); }
+      .butir code, .izin code { font-family: ui-monospace, SFMono-Regular, Menlo, monospace; font-size: 12.5px; padding: 2px 7px; border-radius: 7px;
+        background: var(--primary-soft); color: var(--primary); font-weight: 600; }
+      .opsional { display: inline-block; margin-left: 6px; padding: 1px 7px; border-radius: 999px; font-size: 11px; font-weight: 700; vertical-align: 1px;
+        background: var(--card-2); color: var(--muted); }
+
+      /* Izin Google */
+      .izin { display: grid; gap: 8px; }
+      .izin div { display: flex; align-items: flex-start; gap: 12px; padding: 13px 14px; border-radius: 16px; background: var(--card); border: 1px solid var(--line); }
+      .izin code { flex: none; margin-top: 1px; }
+      .izin p { margin: 0; font-size: 13.5px; line-height: 1.5; color: var(--text); }
+
+      .catatan-google { margin-top: 10px; padding: 14px 16px; border-radius: 16px; background: var(--card-2); font-size: 13px; line-height: 1.55; color: var(--muted); }
+      .catatan-google p { margin: 0 0 8px; } .catatan-google p:last-child { margin: 0; }
+      a { color: var(--primary); font-weight: 600; }
+
+      /* Kotak masukan (web/assets/masukan.js) */
+      .kotak-masukan { border-radius: 20px; background: var(--card); border: 1px solid var(--line); padding: 0 16px; }
+      .mk-lipat + .mk-lipat { border-top: 1px solid var(--line); }
+      .mk-kepala { width: 100%; display: flex; align-items: center; gap: 12px; padding: 14px 0; border: 0; background: none; color: var(--text); font: inherit; text-align: left; cursor: pointer; }
+      .mk-kepala > i { flex: none; width: 34px; height: 34px; display: grid; place-items: center; border-radius: 11px; background: var(--card-2); font-style: normal; font-size: 17px; }
+      .mk-kepala > span { flex: 1; min-width: 0; }
+      .mk-kepala b { display: block; font-size: 14.5px; font-weight: 700; }
+      .mk-kepala small { display: block; margin-top: 2px; font-size: 13px; color: var(--muted); }
+      .mk-panah { flex: none; width: 20px; height: 20px; fill: none; stroke: var(--muted); stroke-width: 2; stroke-linecap: round; stroke-linejoin: round; transition: transform .2s; }
+      .mk-lipat.buka .mk-panah { transform: rotate(90deg); }
+      .mk-badan { padding: 0 0 16px; animation: mk-muncul .2s ease-out; }
+      @keyframes mk-muncul { from { opacity: 0; transform: translateY(-4px); } }
+      .mk-lipat > .mk-terkirim { margin: 0 0 14px; }
+      .mk-masuk { display: grid; justify-items: center; text-align: center; gap: 6px; padding: 4px 4px 0; }
+      .mk-masuk .mk-ikon { width: 48px; height: 48px; display: grid; place-items: center; border-radius: 16px; background: var(--primary-soft); font-size: 22px; margin-bottom: 4px; }
+      .mk-masuk b { font-size: 15.5px; }
+      .mk-masuk p { margin: 0 0 8px; font-size: 13.5px; line-height: 1.55; color: var(--muted); max-width: 46ch; }
+      .mk-btn { display: inline-flex; align-items: center; justify-content: center; gap: 8px; border: 0; border-radius: 999px; padding: 12px 22px; font: inherit;
+        font-size: 14.5px; font-weight: 700; background: var(--primary); color: var(--on-primary); cursor: pointer; }
+      .mk-btn:disabled { opacity: .7; cursor: default; }
+      .mk-form .mk-btn { width: 100%; margin-top: 12px; }
+      .mk-akun { font-size: 12.5px; color: var(--muted); margin-bottom: 12px; overflow-wrap: anywhere; }
+      .mk-akun b { color: var(--text); }
+      .mk-jenis { display: grid; grid-template-columns: repeat(2, 1fr); gap: 8px; margin-bottom: 14px; }
+      .mk-jenis button { display: flex; align-items: center; gap: 8px; padding: 11px 12px; border-radius: 14px; border: 1.5px solid var(--line); background: var(--card-2);
+        color: var(--text); font: inherit; font-size: 13.5px; font-weight: 700; text-align: left; cursor: pointer; }
+      .mk-jenis button span { font-size: 17px; }
+      .mk-jenis button.aktif { border-color: var(--primary); background: var(--primary-soft); color: var(--primary); }
+      .mk-label { display: block; font-size: 13px; font-weight: 700; margin: 0 0 6px 2px; }
+      .mk-form textarea { width: 100%; box-sizing: border-box; resize: vertical; min-height: 120px; padding: 12px 14px; border-radius: 14px; border: 1.5px solid var(--line);
+        background: var(--card-2); color: var(--text); font: inherit; font-size: 14.5px; line-height: 1.5; }
+      .mk-form textarea:focus { outline: none; border-color: var(--primary); }
+      .mk-bawah { display: flex; gap: 12px; align-items: flex-start; margin-top: 6px; }
+      .mk-ket { font-size: 12px; color: var(--muted); line-height: 1.45; }
+      .mk-sisa { margin-left: auto; font-size: 12px; color: var(--muted); font-variant-numeric: tabular-nums; }
+      .mk-sisa.hampir { color: #d6453d; font-weight: 700; }
+      .mk-galat { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #ef4444 14%, var(--card)); color: var(--text); font-size: 13px; }
+      .mk-terkirim { margin: 10px 0 0; padding: 10px 12px; border-radius: 12px; background: color-mix(in srgb, #22c55e 16%, var(--card)); font-size: 13px; font-weight: 600; }
+      .mk-kosong { margin: 0; font-size: 13px; color: var(--muted); }
+      .mk-item { padding: 12px 14px; border-radius: 16px; background: var(--card-2); margin-bottom: 10px; }
+      .mk-item:last-child { margin-bottom: 0; }
+      .mk-item-kepala { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
+      .mk-item-kepala time { margin-left: auto; font-size: 11.5px; color: var(--muted); }
+      .mk-lencana { padding: 3px 9px; border-radius: 999px; background: var(--card); font-size: 12px; font-weight: 700; }
+      .mk-isi { margin: 8px 0 0; font-size: 14px; line-height: 1.55; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .mk-balasan { display: flex; gap: 10px; align-items: flex-start; margin-top: 10px; padding: 10px 12px; border-radius: 14px; background: var(--primary-soft); }
+      .mk-balasan b { display: block; font-size: 12.5px; color: var(--primary); }
+      .mk-balasan p { margin: 2px 0 0; font-size: 13.5px; line-height: 1.5; white-space: pre-wrap; overflow-wrap: anywhere; }
+      .mk-balasan time { display: block; margin-top: 3px; font-size: 11px; color: var(--muted); }
+      .mk-emoji { font-size: 26px; line-height: 1; }
+      .mk-putar { width: 14px; height: 14px; border-radius: 50%; border: 2px solid currentColor; border-right-color: transparent; display: inline-block; animation: mk-putar .7s linear infinite; }
+      @keyframes mk-putar { to { transform: rotate(360deg); } }
+      .mk-kerangka { height: 70px; border-radius: 16px; margin-bottom: 10px; background: linear-gradient(90deg, var(--card-2), var(--line), var(--card-2));
+        background-size: 200% 100%; animation: mk-kilau 1.2s ease-in-out infinite; }
+      .mk-kerangka:last-child { margin-bottom: 0; }
+      @keyframes mk-kilau { from { background-position: 100% 0; } to { background-position: -100% 0; } }
+      @media (max-width: 420px) { .mk-jenis { grid-template-columns: 1fr; } }
+      .kontak { display: flex; align-items: center; gap: 14px; padding: 16px; border-radius: 20px; background: var(--primary-soft); text-decoration: none; color: var(--text); }
+      .kontak i { flex: none; width: 42px; height: 42px; display: grid; place-items: center; border-radius: 14px; background: var(--card); font-style: normal; font-size: 20px; }
+      .kontak b { display: block; font-size: 15px; } .kontak small { color: var(--muted); font-size: 12.5px; font-weight: 500; }
+      .kontak .panah { margin-left: auto; color: var(--primary); font-size: 20px; }
+      .kaki { margin: 26px 0 0; text-align: center; font-size: 12px; color: var(--muted); }
+    </style>
+  </head>
+  <body>
+    <div class="hal">
+      <header class="bilah">
+        <a class="kembali" href="index.html" id="kembali" aria-label="Kembali ke aplikasi">
+          <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="m15 18-6-6 6-6"/></svg></a>
+        <b>Kebijakan Privasi</b>
+        <a class="ke-app" href="index.html">Buka aplikasi</a>
+      </header>
+
+      <section class="hero">
+        <div class="perisai" aria-hidden="true">
+          <svg class="ik" viewBox="0 0 24 24" style="width:28px;height:28px"><path d="M12 3 5 6v6c0 4.5 3 7.7 7 9 4-1.3 7-4.5 7-9V6z"/><path d="m9 12 2 2 4-4"/></svg>
+        </div>
+        <h1>Data Anda tetap milik Anda</h1>
+        <p>Dompet Keluarga tidak punya server dan tidak menyimpan data Anda. Semua catatan keuangan ada di Google Spreadsheet
+          di Google Drive Anda sendiri, dan hanya Anda serta orang yang Anda undang yang bisa membukanya.
+          Fitur tambahan seperti AI dan bot Telegram baru mengirim data ke pihak lain kalau Anda sendiri yang menyalakannya.</p>
+        <span class="tanggal">Diperbarui 13 November 2026</span>
+      </section>
+
+      <div class="janji">
+        <div><span class="ik-bulat" style="background:color-mix(in srgb,#22C55E 18%,var(--card))">🗄️</span><b>Tanpa server</b><small>Browser Anda bicara langsung dengan Google.</small></div>
+        <div><span class="ik-bulat" style="background:color-mix(in srgb,#3B82F6 18%,var(--card))">📁</span><b>Di Drive Anda</b><small>Aplikasi hanya melihat file yang dibuatnya sendiri.</small></div>
+        <div><span class="ik-bulat" style="background:color-mix(in srgb,#F59E0B 18%,var(--card))">🚫</span><b>Tanpa iklan, tidak dijual</b><small>Data tidak dipakai untuk iklan atau dijual ke siapa pun.</small></div>
+        <div><span class="ik-bulat" style="background:color-mix(in srgb,#8B5CF6 18%,var(--card))">🔌</span><b>Fitur tambahan atas pilihan Anda</b><small>AI dan bot Telegram mati sampai Anda menyalakannya.</small></div>
+      </div>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">📋</span>Data yang dipakai</h2>
+        <div class="kotak">
+          <div class="butir"><i aria-hidden="true">✉️</i><div><b>Alamat email Google</b>
+            <p>Untuk menampilkan siapa yang sedang masuk dan mencatat siapa yang membuat transaksi.</p></div></div>
+          <div class="butir"><i aria-hidden="true">📊</i><div><b>Spreadsheet "Dompet Keluarga"</b>
+            <p>Dibuat oleh aplikasi di Drive Anda, atau Anda pilih sendiri lewat pemilih file Google. Isinya semua yang Anda catat:
+              transaksi, dompet, kategori, anggaran, tabungan, utang-piutang, tagihan rutin, catatan, aset emas, dan pengaturan buku.
+              Aplikasi tidak bisa melihat file lain di Drive Anda.</p></div></div>
+          <div class="butir"><i aria-hidden="true">🏷️</i><div><b>Riwayat harga barang</b>
+            <p>Saat struk dibaca, nama toko, nama barang, harga, dan jumlahnya dicatat ke sheet <i>Harga</i> di spreadsheet yang sama,
+              supaya Anda bisa membandingkan harga dari waktu ke waktu.</p></div></div>
+          <div class="butir"><i aria-hidden="true">🧾</i><div><b>Catatan aktivitas & laporan error</b>
+            <p>Sheet <i>Log</i> mencatat siapa mengubah apa, untuk ditampilkan di Aktivitas keluarga. Kalau aplikasi mengalami error,
+              keterangan teknisnya (pesan error, halaman, versi aplikasi, jenis perangkat) juga dicatat di sheet ini, paling banyak 5 per sesi,
+              untuk membantu memperbaiki masalah. Isinya tidak dikirim ke luar spreadsheet Anda.</p></div></div>
+          <div class="butir"><i aria-hidden="true">💬</i><div><b>Masukan yang Anda kirim<span class="opsional">opsional</span></b>
+            <p>Kalau Anda mengirim laporan masalah, kritik, atau saran lewat bagian Kontak di bawah, email Google, isi pesan, dan waktu kirimnya
+              disimpan di spreadsheet admin Dompet Keluarga supaya bisa dibalas. Anda bisa melihat pesan beserta balasannya di halaman ini.</p></div></div>
+          <div class="butir"><i aria-hidden="true">💾</i><div><b>Cadangan otomatis</b>
+            <p>Sebulan sekali, salinan lengkap spreadsheet dibuat di folder <i>"Dompet Keluarga › Cadangan"</i> di Google Drive akun yang membukanya.
+              3 salinan terakhir disimpan, yang lebih lama dihapus otomatis.</p></div></div>
+          <div class="butir"><i aria-hidden="true">🗂️</i><div><b>Folder data aplikasi</b>
+            <p>Tersembunyi di Drive Anda. Hanya menyimpan alamat spreadsheet dan folder yang Anda pakai, supaya tetap ketemu saat ganti HP.</p></div></div>
+          <div class="butir"><i aria-hidden="true">📎</i><div><b>Foto struk & lampiran</b>
+            <p>Foto struk atau bukti transfer yang dilampirkan ke transaksi disimpan di folder Dompet Keluarga di Google Drive Anda,
+              dan dibagikan (hanya lihat, tanpa email pemberitahuan) ke akun yang punya akses ke spreadsheet keluarga. Untuk membaca teksnya,
+              foto dikirim sementara ke Google Drive (OCR), lalu salinan sementara itu langsung dihapus. Bisa dihapus kapan saja dari Google Drive.</p></div></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">✨</span>Fitur AI (Google Gemini) <small class="opsional">opsional</small></h2>
+        <div class="kotak">
+          <div class="butir"><i aria-hidden="true">🔑</i><div><b>Memakai kunci Gemini milik Anda</b>
+            <p>Fitur AI baru aktif kalau Anda mengisi kunci API Gemini di Pengaturan. Kunci itu disimpan di spreadsheet buku
+              (supaya anggota keluarga dan bot ikut bisa memakainya) dan hanya ditampilkan tersamar di aplikasi.</p></div></div>
+          <div class="butir"><i aria-hidden="true">📤</i><div><b>Yang dikirim ke Gemini</b>
+            <p>Hanya yang diperlukan untuk fitur yang Anda pakai: foto struk (untuk dibaca), ringkasan angka satu periode
+              (tombol "Jelaskan periode ini dengan AI"), nama barang dan harga beserta ringkasan keuangan Anda ("Cek sebelum beli"),
+              serta pesan, pesan suara, dan pertanyaan yang Anda kirim ke bot Telegram beserta data buku yang relevan untuk menjawabnya.</p></div></div>
+          <div class="butir"><i aria-hidden="true">📜</i><div><b>Ketentuan Google berlaku</b>
+            <p>Data yang dikirim ke Gemini diproses Google menurut
+              <a href="https://ai.google.dev/gemini-api/terms" target="_blank" rel="noopener">Ketentuan Gemini API</a>.
+              Pada kunci Gemini gratis, Google dapat memakai isi permintaan untuk meningkatkan layanannya. Jangan nyalakan fitur AI
+              kalau Anda tidak setuju; semua fitur lain tetap berjalan tanpa AI.</p></div></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">🤖</span>Bot Telegram <small class="opsional">opsional</small></h2>
+        <div class="kotak">
+          <div class="butir"><i aria-hidden="true">💬</i><div><b>Pesan diproses pengelola bot</b>
+            <p>Kalau Anda menghubungkannya, pesan, foto, dan pesan suara yang Anda kirim ke bot diproses lewat Telegram dan Google Apps Script
+              milik pengelola bot. Isi pesan Anda juga tersimpan di Telegram sesuai kebijakan Telegram.</p></div></div>
+          <div class="butir"><i aria-hidden="true">📊</i><div><b>Akses ke spreadsheet buku</b>
+            <p>Spreadsheet buku yang Anda hubungkan dibagikan (bisa mengubah) ke akun bot, sehingga pengelola bot secara teknis bisa membuka isinya.
+              Aplikasi meminta persetujuan Anda lebih dulu, dan akses bot dicabut otomatis saat semua akun Telegram di buku itu diputus.</p></div></div>
+          <div class="butir"><i aria-hidden="true">🧠</i><div><b>Ingatan obrolan singkat</b>
+            <p>Supaya obrolan nyambung, bot mengingat 6 tanya-jawab terakhir per chat selama 1 jam di penyimpanan sementara bot, lalu terhapus sendiri.
+              Pesan suara diubah jadi teks oleh Gemini; rekaman dan foto struk dibaca lewat file sementara yang langsung dihapus.</p></div></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">🌐</span>Layanan lain yang dihubungi</h2>
+        <div class="kotak">
+          <div class="butir"><i aria-hidden="true">🪙</i><div><b>Harga emas</b>
+            <p>Kalau Anda mencatat emas, aplikasi dan bot mengambil harga per gram dari layanan publik
+              <a href="https://github.com/iamutaki/logam-mulia-api" target="_blank" rel="noopener">logam-mulia-api</a> sekali sehari.
+              Yang diminta hanya harga; tidak ada data keuangan Anda yang dikirim.</p></div></div>
+          <div class="butir"><i aria-hidden="true">🎙️</i><div><b>Catat & tulis dengan suara</b>
+            <p>Memakai pengenal suara bawaan browser. Di Chrome dan sebagian besar HP Android, suara Anda diproses oleh layanan Google untuk diubah jadi teks.</p></div></div>
+          <div class="butir"><i aria-hidden="true">🔤</i><div><b>Situs, huruf & tautan</b>
+            <p>Aplikasi dimuat dari GitHub Pages dan memakai huruf dari Google Fonts; keduanya bisa melihat alamat IP Anda seperti situs pada umumnya.
+              Tautan pendek <i>bit.ly/dompet-keluarga</i> dikelola Bitly, yang mencatat jumlah klik.</p></div></div>
+          <div class="butir"><i aria-hidden="true">📲</i><div><b>Disimpan di HP saja</b>
+            <p>Salinan data terakhir (supaya aplikasi tetap terbuka tanpa sinyal), transaksi yang belum terkirim, pilihan tema, lokasi untuk jadwal sholat
+              (diperbarui tiap halaman Sholat dibuka kalau Anda mengizinkan, dihitung di HP), status pengingat, dan PIN kunci aplikasi (disimpan sebagai hash, bukan angka aslinya). Sidik jari atau wajah
+              diperiksa oleh HP Anda sendiri dan tidak pernah dikirim ke aplikasi. Menekan "Keluar" menghapus salinan data dan transaksi tertunda dari HP itu.</p></div></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">🔑</span>Izin Google yang diminta</h2>
+        <div class="izin">
+          <div><code>drive.file</code><p>Membuat, membaca, dan membagikan <b>hanya</b> file yang dibuat atau dipilih lewat aplikasi ini.</p></div>
+          <div><code>drive.appdata</code><p>Menyimpan pengaturan kecil di folder tersembunyi khusus aplikasi ini.</p></div>
+          <div><code>email</code><p>Mengetahui alamat email akun yang masuk.</p></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">🛡️</span>Penyimpanan & pembagian</h2>
+        <div class="kotak">
+          <div class="butir"><i aria-hidden="true">🔗</i><div><b>Langsung ke Google</b>
+            <p>Semua permintaan dikirim langsung dari browser Anda ke Google. Tidak ada server perantara milik pembuat aplikasi.</p></div></div>
+          <div class="butir"><i aria-hidden="true">⭐</i><div><b>Pemeriksaan versi penuh</b>
+            <p>Untuk buku versi penuh, aplikasi sekali sehari menanyakan ke layanan bot milik pembuat aplikasi (di Google Apps Script) apakah lisensi buku itu masih berlaku.
+              Yang dikirim hanya kode buku (ID spreadsheet); email, isi catatan, dan transaksi tidak ikut dikirim dan tidak disimpan.
+              Saat membeli versi penuh, foto bukti transfer yang Anda unggah dikirim ke pembuat aplikasi (disimpan di Google Drive-nya) beserta email dan nama buku Anda, supaya pembayarannya bisa dicek.
+              Tanda masuk Google Anda ikut dikirim sekali saat itu, hanya untuk memastikan akun Anda memang bisa membuka buku tersebut; tanda itu tidak disimpan.</p></div></div>
+          <div class="butir"><i aria-hidden="true">⏱️</i><div><b>Tanda masuk berumur pendek</b>
+            <p>Token disimpan di browser Anda dan habis sekitar 1 jam. Menekan "Keluar" menghapusnya dari perangkat ini; izin yang pernah Anda berikan tetap ada sampai Anda mencabutnya di Akun Google (lihat di bawah).</p></div></div>
+          <div class="butir"><i aria-hidden="true">👥</i><div><b>Dibagikan hanya atas pilihan Anda</b>
+            <p>Data tidak dipakai untuk iklan dan tidak dijual. Spreadsheet hanya dibagikan ke email yang Anda undang sendiri,
+              ke akun bot kalau Anda menghubungkan Telegram, dan bagian yang diperlukan dikirim ke Gemini kalau Anda menyalakan fitur AI.</p></div></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">🗑️</span>Menghapus data & mencabut akses</h2>
+        <div class="kotak">
+          <div class="butir"><i aria-hidden="true">📁</i><div><b>Hapus dari Google Drive</b>
+            <p>Hapus folder "Dompet Keluarga" (berisi spreadsheet, foto struk, dan cadangan) dari Google Drive Anda. Spreadsheet yang dibagikan ke Anda
+              hanya bisa dihapus oleh pemiliknya.</p></div></div>
+          <div class="butir"><i aria-hidden="true">🔓</i><div><b>Cabut akses aplikasi</b>
+            <p>Buka <a href="https://myaccount.google.com/permissions" target="_blank" rel="noopener">myaccount.google.com/permissions</a>,
+              pilih Dompet Keluarga, lalu hapus aksesnya.</p></div></div>
+          <div class="butir"><i aria-hidden="true">✂️</i><div><b>Matikan fitur tambahan</b>
+            <p>Putuskan bot di ⚙️ → Bot Telegram (akses bot ke spreadsheet ikut dicabut), dan hapus kunci Gemini di Pengaturan untuk mematikan fitur AI.</p></div></div>
+          <div class="butir"><i aria-hidden="true">📱</i><div><b>Bersihkan HP</b>
+            <p>Tekan "Keluar" di aplikasi, atau hapus data situs ini dari pengaturan browser.</p></div></div>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">📜</span>Penggunaan data Google</h2>
+        <div class="catatan-google">
+          <p>Penggunaan dan pemindahan informasi yang diterima dari Google API oleh Dompet Keluarga mematuhi
+            <a href="https://developers.google.com/terms/api-services-user-data-policy" target="_blank" rel="noopener">Google API Services User Data Policy</a>,
+            termasuk ketentuan Limited Use.</p>
+          <p lang="en">Dompet Keluarga's use and transfer of information received from Google APIs to any other app will adhere to the
+            Google API Services User Data Policy, including the Limited Use requirements. The app has no server: all data stays in the
+            user's own Google Drive and is never sold, used for advertising, or shared with third parties, except where the user
+            explicitly turns on an optional feature (the Telegram bot, or AI features using the user's own Google Gemini API key).</p>
+        </div>
+      </section>
+
+      <section class="bagian">
+        <h2><span aria-hidden="true">🔄</span>Perubahan kebijakan</h2>
+        <div class="catatan-google">
+          <p>Kalau ada fitur baru yang mengubah cara data dipakai, halaman ini diperbarui dan tanggal di bagian atas ikut berubah.</p>
+        </div>
+      </section>
+
+      <section class="bagian" id="kontak">
+        <h2><span aria-hidden="true">💬</span>Kontak</h2>
+        <div class="kotak-masukan" id="masukan" aria-live="polite">
+          <div class="mk-kerangka"></div>
+        </div>
+      </section>
+
+      <p class="kaki">Dompet Keluarga · Uang keluarga akur, sampai gajian berikutnya.</p>
+    </div>
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+    <script src="assets/bahasa.js"></script>
+    <script src="assets/config.js"></script>
+    <script src="assets/google.js"></script>
+    <script src="assets/masukan.js"></script>
+    <script>
+      // Dibuka dari dalam aplikasi: tombol kembali = kembali ke halaman sebelumnya (posisi aplikasi tidak hilang).
+      document.getElementById('kembali').addEventListener('click', function (e) {
+        try {
+          if (document.referrer && new URL(document.referrer).origin === location.origin && history.length > 1) { e.preventDefault(); history.back(); }
+        } catch (err) { /* buka seperti tautan biasa */ }
+      });
+    </script>
+  </body>
+</html>

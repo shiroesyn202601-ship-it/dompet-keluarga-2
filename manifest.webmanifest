@@ -1,0 +1,91 @@
+{
+  "name": "Dompet Admin",
+  "short_name": "Dompet Admin",
+  "description": "Halaman admin Dompet Keluarga, dengan akun terpisah dari aplikasi utama.",
+  "lang": "id",
+  "id": "./",
+  "start_url": "./admin.html",
+  "scope": "./",
+  "display": "standalone",
+  "launch_handler": {
+    "client_mode": [
+      "focus-existing",
+      "auto"
+    ]
+  },
+  "orientation": "any",
+  "background_color": "#12262e",
+  "theme_color": "#f4f5f8",
+  "shortcuts": [
+    {
+      "name": "Pengajuan",
+      "short_name": "Pengajuan",
+      "url": "./admin.html#pengajuan",
+      "icons": [
+        {
+          "src": "ikon/ikon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Masukan",
+      "short_name": "Masukan",
+      "url": "./admin.html#masukan",
+      "icons": [
+        {
+          "src": "ikon/ikon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Buat konten",
+      "short_name": "Buat konten",
+      "url": "./studio.html",
+      "icons": [
+        {
+          "src": "ikon/ikon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    },
+    {
+      "name": "Aplikasi keuangan",
+      "short_name": "Aplikasi keuangan",
+      "url": "./index.html",
+      "icons": [
+        {
+          "src": "ikon/ikon-192.png",
+          "sizes": "192x192"
+        }
+      ]
+    }
+  ],
+  "icons": [
+    {
+      "src": "ikon/ikon-192.png",
+      "sizes": "192x192",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "ikon/ikon-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "any"
+    },
+    {
+      "src": "ikon/maskable-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "maskable"
+    },
+    {
+      "src": "ikon/monokrom-512.png",
+      "sizes": "512x512",
+      "type": "image/png",
+      "purpose": "monochrome"
+    }
+  ]
+}

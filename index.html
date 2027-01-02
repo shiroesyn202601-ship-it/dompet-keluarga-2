@@ -1,0 +1,189 @@
+<!DOCTYPE html>
+<html lang="id">
+  <head>
+    <meta charset="utf-8">
+    <script>(() => {
+  window.SITUS_ADMIN = true;
+  // Alamat polos = halaman admin; aplikasi keuangan ada di index.html. ?aksi=… dan #gabung=… tetap ke aplikasi.
+  if (/\/$/.test(location.pathname) && !location.search && !location.hash) location.replace('admin.html');
+  const P = 'dk2:';
+  ['localStorage', 'sessionStorage'].forEach(nama => {
+    let s;
+    try { s = window[nama]; } catch (e) { return; } // penyimpanan diblokir browser: biarkan, pemakainya sudah menangani
+    const daftar = () => Object.keys(s).filter(k => k.startsWith(P)).map(k => k.slice(P.length));
+    const cara = {
+      getItem: k => s.getItem(P + k), setItem: (k, v) => s.setItem(P + k, v), removeItem: k => s.removeItem(P + k),
+      clear: () => daftar().forEach(k => s.removeItem(P + k)), key: i => { const k = daftar()[i]; return k === undefined ? null : k; },
+    };
+    const isi = new Proxy({}, {
+      get: (_, k) => { if (k === 'length') return daftar().length; if (typeof k !== 'string') return undefined; if (cara[k]) return cara[k]; const v = s.getItem(P + k); return v === null ? undefined : v; },
+      set: (_, k, v) => { s.setItem(P + k, v); return true; },
+      has: (_, k) => typeof k === 'string' && s.getItem(P + k) !== null,
+      deleteProperty: (_, k) => { s.removeItem(P + k); return true; },
+      ownKeys: daftar,
+      getOwnPropertyDescriptor: (_, k) => { const v = typeof k === 'string' ? s.getItem(P + k) : null; return v === null ? undefined : { value: v, enumerable: true, configurable: true, writable: true }; },
+    });
+    Object.defineProperty(window, nama, { configurable: true, enumerable: true, value: isi });
+  });
+  const ubah = (kelas, fungsi) => {
+    const proto = window[kelas] && window[kelas].prototype;
+    if (proto) fungsi.forEach(f => { const asli = proto[f]; proto[f] = function (nama, ...lain) { return asli.call(this, 'dk2-' + nama, ...lain); }; });
+  };
+  ubah('IDBFactory', ['open', 'deleteDatabase']);
+  ubah('CacheStorage', ['open', 'delete', 'has']);
+  // Halaman admin tidak memuat app.js, jadi service worker (syarat aplikasi bisa dipasang) didaftarkan di sini.
+  if ('serviceWorker' in navigator && !/^(localhost|127\.0\.0\.1)$/.test(location.hostname)) addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+})()</script>
+    <meta name="robots" content="noindex">
+    <!-- Lapisan cadangan terhadap XSS: skrip hanya dari situs ini & Google. Kalau isi skrip tema di bawah diubah,
+         perbarui hash sha256-nya (lihat docs/PEMILIK.md → Mengembangkan). -->
+    <meta http-equiv="Content-Security-Policy" content="default-src 'self';
+      script-src 'self' 'sha256-KDeCy8UjGT4xDm7F7FlCho1odvP2PKEbHkcXLh3NQPU=' https://accounts.google.com https://apis.google.com https://www.gstatic.com;
+      style-src 'self' 'unsafe-inline' https://fonts.googleapis.com https://accounts.google.com https://apis.google.com https://www.gstatic.com;
+      font-src 'self' data: https://fonts.gstatic.com;
+      img-src 'self' data: blob: https:; media-src 'self' blob:;
+      connect-src 'self' https://*.googleapis.com https://accounts.google.com https://apis.google.com https://logam-mulia-api.iamutaki.workers.dev https://script.google.com https://script.googleusercontent.com;
+      frame-src https://accounts.google.com https://docs.google.com https://drive.google.com https://apis.google.com https://*.googleapis.com;
+      object-src 'none'; base-uri 'self'; form-action 'self'">
+    <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover, interactive-widget=resizes-content">
+    <meta name="theme-color" content="#f4f5f8" media="(prefers-color-scheme: light)">
+    <meta name="theme-color" content="#1b2327" media="(prefers-color-scheme: dark)">
+    <title>Dompet Keluarga</title>
+    <!-- Pratinjau tautan (WhatsApp, Instagram, Telegram): gambar 1200×630 di gambar/pratinjau.jpg -->
+    <meta name="description" content="Catat keuangan keluarga berdua dari HP masing-masing. Gratis, tanpa iklan, data di Google Drive Anda sendiri.">
+    <meta property="og:type" content="website">
+    <meta property="og:site_name" content="Dompet Keluarga">
+    <meta property="og:title" content="Dompet Keluarga: uang keluarga akur, sampai gajian berikutnya">
+    <meta property="og:description" content="Dicatat berdua, angkanya sama. Gratis, tanpa iklan, data di Google Drive Anda. Coba langsung tanpa akun.">
+    <meta property="og:image" content="https://shiroesyn202601-ship-it.github.io/dompet-keluarga/gambar/pratinjau.jpg">
+    <meta property="og:image:width" content="1200">
+    <meta property="og:image:height" content="630">
+    <meta property="og:url" content="https://shiroesyn202601-ship-it.github.io/dompet-keluarga/">
+    <meta name="twitter:card" content="summary_large_image">
+    <link rel="manifest" href="manifest.webmanifest">
+    <link rel="icon" type="image/png" sizes="32x32" href="ikon/favicon-32.png">
+    <link rel="apple-touch-icon" href="ikon/apple-touch-icon.png">
+    <meta name="apple-mobile-web-app-capable" content="yes">
+    <meta name="mobile-web-app-capable" content="yes">
+    <meta name="apple-mobile-web-app-status-bar-style" content="default">
+    <meta name="apple-mobile-web-app-title" content="Dompet Admin">
+    <link rel="preconnect" href="https://fonts.googleapis.com">
+    <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+    <!-- Font hanya di-preload (tidak menahan tampilan pertama); dipasang sebagai stylesheet oleh app.js. -->
+    <link rel="preload" as="style" id="font-utama" href="https://fonts.googleapis.com/css2?family=Plus+Jakarta+Sans:wght@400;500;600;700;800&display=swap">
+    <script>
+      // Tema, tampilan HP di PC & mode samar dipasang sebelum CSS dimuat supaya layar tidak berkedip (lihat aturTema di app.js).
+      try {
+        var t = localStorage.getItem('dk_tema');
+        if (t === 'dark' || t === 'light') document.documentElement.dataset.theme = t;
+        if (localStorage.getItem('dk_tampilan') === 'hp') document.documentElement.dataset.tampilan = 'hp';
+      } catch (e) { /* mode privat */ }
+    </script>
+    <link rel="stylesheet" href="assets/styles.css">
+    <script src="https://accounts.google.com/gsi/client" async defer></script>
+  </head>
+  <body>
+    <!-- Splash saat aplikasi dimuat: uang jatuh masuk ke dompet beratap rumah (= ikon/logo.svg). Ditutup app.js (aturSplash). -->
+    <div id="splash" class="splash" aria-hidden="true">
+      <svg viewBox="50 22 414 414">
+        <g class="sp-uang1"><g transform="rotate(-16 193 132)"><rect x="88" y="70" width="210" height="124" rx="16" fill="#5fb48e"/><rect x="102" y="84" width="182" height="96" rx="8" fill="none" stroke="#2f7f5f" stroke-opacity=".55" stroke-width="7"/><circle cx="193" cy="132" r="29.5" fill="#2f7f5f" fill-opacity=".55"/></g></g>
+        <g class="sp-uang2"><g transform="rotate(14 325 132)"><rect x="220" y="70" width="210" height="124" rx="16" fill="#7cc8a4"/><rect x="234" y="84" width="182" height="96" rx="8" fill="none" stroke="#3f9a76" stroke-opacity=".55" stroke-width="7"/><circle cx="325" cy="132" r="29.5" fill="#3f9a76" fill-opacity=".55"/></g></g>
+        <path class="sp-dompet" d="M256 108 418 222V384a32 32 0 0 1-32 32H126a32 32 0 0 1-32-32V222Z" fill="#0e7c86" stroke="#0e7c86" stroke-width="20" stroke-linejoin="round"/>
+        <g class="sp-kait"><path d="M342 278h54a42 42 0 0 1 0 84h-54a42 42 0 0 1 0-84ZM352 303a17 17 0 1 0 0 34a17 17 0 1 0 0-34Z" fill="#f5a524" fill-rule="evenodd"/></g>
+      </svg>
+      <b>Dompet Keluarga</b>
+      <small data-t>Uang keluarga akur, sampai gajian berikutnya.</small>
+    </div>
+    <main id="view">
+      <div class="kerangka" aria-busy="true" aria-label="Memuat" data-t-label>
+        <div class="k-kepala"><i class="k-bulat"></i><div><i class="k-garis" style="width:50px"></i><i class="k-garis tebal" style="width:110px"></i></div><i class="k-pil"></i></div>
+        <i class="k-kartu"></i>
+        <div class="k-pintasan"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+        <div class="k-bento"><i></i><i></i></div>
+        <i class="k-garis tebal" style="width:160px;margin:6px 0 12px"></i>
+        <div class="k-daftar"><div><i class="k-bulat kecil"></i><i class="k-garis"></i></div><div><i class="k-bulat kecil"></i><i class="k-garis"></i></div><div><i class="k-bulat kecil"></i><i class="k-garis"></i></div></div>
+      </div>
+    </main>
+
+    <nav class="bottomnav" id="nav" hidden>
+      <!-- Layar lebar (≥ 960px): navigasi jadi sidebar kiri; elemen .hanya-lebar hanya tampil di sana (lihat styles.css → Tampilan web). -->
+      <div class="nav-merek hanya-lebar"><img src="ikon/logo.svg" alt=""><b>Dompet Keluarga</b></div>
+      <!-- HP: .nav-utama tampil di bar bawah (＋ di tengah), .nav-lain muncul saat ＋ ditahan.
+           Layar lebar: pembungkusnya tidak berpengaruh (display: contents), semua jadi sidebar. -->
+      <div class="nav-isi" id="nav-isi"><div class="nav-utama">
+      <button data-aksi="tab" data-tab="beranda" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 10.5 12 3l9 7.5"/><path d="M5 9.5V20a1 1 0 0 0 1 1h4v-6h4v6h4a1 1 0 0 0 1-1V9.5"/></svg>Beranda</button>
+      <button data-aksi="tab" data-tab="riwayat" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 12a9 9 0 1 0 3-6.7L3 8"/><path d="M3 3v5h5"/><path d="M12 7v5l3 2"/></svg>Riwayat</button>
+      <span class="nav-celah" aria-hidden="true"></span>
+      <button data-aksi="tab" data-tab="dompet" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M19 7V4a1 1 0 0 0-1-1H5a2 2 0 0 0 0 4h15a1 1 0 0 1 1 1v4h-3a2 2 0 0 0 0 4h3a1 1 0 0 0 1-1v-2a1 1 0 0 0-1-1"/><path d="M3 5v14a2 2 0 0 0 2 2h15a1 1 0 0 0 1-1v-4"/></svg>Dompet</button>
+      <button data-aksi="tab" data-tab="laporan" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M3 3v18h18"/><path d="M7 15v3M12 10v8M17 6v12"/></svg>Laporan</button>
+      </div><div class="nav-lain">
+      <button data-aksi="tab" data-tab="catatan" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="18" height="17" rx="2"/><path d="M16 2v4M8 2v4M3 10h18"/></svg>Catatan</button>
+      <button data-aksi="tab" data-tab="sholat" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 21V11l8-6 8 6v10"/><path d="M9 21v-5a3 3 0 0 1 6 0v5"/><path d="M12 2v3"/></svg>Sholat</button>
+      <button data-aksi="tab" data-tab="kebiasaan" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 22c4 0 7-2.7 7-6.7 0-3.3-2.3-5.6-3.6-7.3-.4 1.8-1.4 3-2.6 3.6.2-3.4-1.4-6.6-4.3-8.6.2 3-1.4 5-3 6.8C4.3 11.2 5 13.6 5 15.3 5 19.3 8 22 12 22z"/></svg>Tantangan</button>
+      <button data-aksi="cek-beli" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M5 8h14l-1.2 12.1a1 1 0 0 1-1 .9H7.2a1 1 0 0 1-1-.9z"/><path d="M9 11V7a3 3 0 0 1 6 0v4"/></svg>Cek beli</button>
+      <button data-aksi="atur-anggaran" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="9"/><circle cx="12" cy="12" r="5"/><circle cx="12" cy="12" r="1"/></svg>Anggaran</button>
+      <button data-aksi="kelola-rutin" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M4 2v20l2-1 2 1 2-1 2 1 2-1 2 1 2-1 2 1V2l-2 1-2-1-2 1-2-1-2 1-2-1-2 1z"/><path d="M16 8h-6a2 2 0 1 0 0 4h4a2 2 0 1 1 0 4H8"/><path d="M12 17.5v-11"/></svg>Tagihan</button>
+      <button data-aksi="buka-zakat" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><ellipse cx="12" cy="6" rx="7" ry="3"/><path d="M5 6v6c0 1.7 3.1 3 7 3s7-1.3 7-3V6"/><path d="M5 12v6c0 1.7 3.1 3 7 3s7-1.3 7-3v-6"/></svg>Zakat</button>
+      <button class="nav-bawah" data-aksi="tab" data-tab="lainnya" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/></svg>Pengaturan</button>
+      <button data-aksi="bandingkan" data-tab="bandingkan" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="3" y="4" width="7.5" height="16" rx="2"/><rect x="13.5" y="4" width="7.5" height="16" rx="2"/><path d="M6.75 16v-3M17.25 16V9"/></svg>Bandingkan</button>
+      <button class="hanya-lebar" data-aksi="tampilan-hp" data-t>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><rect x="6" y="2" width="12" height="20" rx="2.5"/><path d="M11 18h2"/></svg>Tampilan HP</button>
+      </div></div>
+      <button class="fab" data-aksi="tambah-trx" aria-label="Catat transaksi" data-t-label>
+        <svg class="ik" viewBox="0 0 24 24" aria-hidden="true"><path d="M12 5v14M5 12h14"/></svg><span class="hanya-lebar" data-t>Catat transaksi</span></button>    </nav>
+
+    <div id="sheet" class="sheet" hidden>
+      <div class="sheet-bg" data-aksi="tutup-sheet"></div>
+      <div class="sheet-panel" role="dialog" aria-modal="true">
+        <div class="grabber"></div>
+        <div class="sheet-head">
+          <h2 id="sheet-judul"></h2>
+          <button class="tombol-ikon" data-aksi="tutup-sheet" aria-label="Tutup" data-t-label>
+            <svg class="ik" viewBox="0 0 24 24" aria-hidden="true" style="width:18px;height:18px"><path d="M18 6 6 18M6 6l12 12"/></svg></button>
+        </div>
+        <div id="sheet-isi"></div>
+      </div>
+    </div>
+
+    <div id="antrian" class="antrian" aria-live="polite" hidden></div>
+    <input type="file" id="input-struk" accept="image/*" hidden>
+    <input type="file" id="input-struk-kamera" accept="image/*" capture="environment" hidden>
+    <div id="loading" class="loading" hidden><div class="spinner"></div></div>
+    <div id="sesi" class="sesi" role="alertdialog" aria-modal="true" aria-labelledby="sesi-judul" hidden></div>
+    <div id="kunci" class="kunci" role="dialog" aria-modal="true" aria-label="Aplikasi terkunci" data-t-label hidden></div>
+    <div id="tanya" class="sesi tanya" role="alertdialog" aria-modal="true" aria-labelledby="tanya-pesan" hidden></div>
+    <div id="toast" class="toast" hidden></div>
+
+    <script src="assets/bahasa.js"></script>
+    <script src="assets/bahasa-en.js"></script>
+    <script src="assets/config.js"></script>
+    <script src="assets/google.js"></script>
+    <script src="assets/demo.js"></script>
+    <script src="assets/struk.js"></script>
+    <script src="assets/sholat.js"></script>
+    <script src="assets/ilustrasi.js"></script>
+    <script src="assets/db.js"></script>
+    <script src="assets/app.js"></script>
+    <script src="assets/app-halaman.js"></script>
+    <script src="assets/app-form.js"></script>
+    <script src="assets/app-aksi.js"></script>
+    <script src="assets/app-catatan.js"></script>
+    <script src="assets/app-interaksi.js"></script>
+    <script src="assets/app-fitur.js"></script>
+    <script src="assets/muda.js"></script>
+    <script src="assets/app-usaha.js"></script>
+  </body>
+</html>
